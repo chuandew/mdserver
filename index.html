@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Markdown Viewer</title>
 <!-- Pin versions to avoid breaking API changes -->
-<script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="/static/marked.min.js"></script>
+<link rel="stylesheet" href="/static/github.min.css">
+<script src="/static/highlight.min.js"></script>
+<script src="/static/mermaid.min.js"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -230,10 +230,9 @@ const renderer = new marked.Renderer();
 const slugCount = {};
 
 // heading: generate stable id for anchor links
-renderer.heading = function(token) {
-  // marked@9: token = { text, depth, raw, tokens }
-  // text may contain inline HTML; strip tags for slug
-  const rawText = (token.text || '').replace(/<[^>]+>/g, '').trim();
+// marked@9 calls renderer.heading(text, depth, raw) — old-style separate args
+renderer.heading = function(text, depth) {
+  const rawText = (text || '').replace(/<[^>]+>/g, '').trim();
   let slug = rawText.toLowerCase()
     .replace(/[^\w\u4e00-\u9fff\s-]/g, '')
     .trim()
@@ -241,18 +240,20 @@ renderer.heading = function(token) {
   if (!slug) slug = 'heading';
   if (slugCount[slug]) { slugCount[slug]++; slug += '-' + slugCount[slug]; }
   else slugCount[slug] = 1;
-  return `<h${token.depth} id="${slug}">${token.text}</h${token.depth}>`;
+  return `<h${depth} id="${slug}">${text}</h${depth}>`;
 };
 
 // code: syntax highlight + mermaid detection
-renderer.code = function(token) {
-  const code = token.text || '';
-  const lang = token.lang || '';
+// marked@9 calls renderer.code(code, lang, escaped) — old-style separate args
+renderer.code = function(code, lang) {
+  code = code || '';
+  lang = lang || '';
   if (lang === 'mermaid') {
     return `<div class="mermaid">${code}</div>`;
   }
   if (typeof hljs === 'undefined') {
-    return `<pre><code>${code}</code></pre>`;
+    const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<pre><code>${escaped}</code></pre>`;
   }
   const validLang = lang && hljs.getLanguage(lang) ? lang : 'plaintext';
   const highlighted = hljs.highlight(code, { language: validLang }).value;

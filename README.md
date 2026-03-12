@@ -19,11 +19,11 @@
 |------|------|------|
 | Go   | 1.16+ | 编译器（需支持 `//go:embed`）|
 
-前端依赖通过 CDN 加载，无需额外安装：
+前端依赖已打包到 `static/` 目录，通过 `//go:embed` 嵌入二进制，**无需网络访问**：
 
-- [marked.js](https://cdn.jsdelivr.net/npm/marked/marked.min.js) — Markdown 渲染
-- [highlight.js](https://cdn.jsdelivr.net/npm/highlight.js@11.9.0) — 代码高亮
-- [mermaid.js](https://cdn.jsdelivr.net/npm/mermaid@10) — 流程图渲染
+- marked.js — Markdown 渲染
+- highlight.js — 代码高亮
+- mermaid.js — 流程图渲染
 
 ## 目录结构
 
@@ -31,6 +31,7 @@
 mdserver/
 ├── main.go       # Go Web 服务端（API + 静态文件）
 ├── index.html    # 单页前端（嵌入到二进制中）
+├── static/       # 前端依赖（marked/highlight.js/mermaid，嵌入二进制）
 ├── go.mod        # Go 模块定义
 ├── start.sh      # 启动脚本（自动编译 + 后台运行）
 ├── stop.sh       # 停止脚本
@@ -71,7 +72,7 @@ cd mdserver
 ./start.sh
 ```
 
-启动后访问 **http://localhost:8080**，日志输出到 `mdserver.log`。
+启动后访问 **http://localhost:8090**，日志输出到 `mdserver.log`。
 
 ### 停止服务
 
@@ -82,7 +83,7 @@ cd mdserver
 ### 直接运行（前台，方便调试）
 
 ```bash
-./mdserver --dir /path/to/docs --port 8080
+./mdserver --dir /path/to/docs --port 8090
 ```
 
 ### 命令行参数
@@ -90,14 +91,14 @@ cd mdserver
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
 | `--dir` | `..`（脚本上级目录）| 要展示的文档根目录 |
-| `--port` | `8080` | HTTP 监听端口 |
+| `--port` | `8090` | HTTP 监听端口 |
 | `--bind` | `0.0.0.0` | 绑定地址（`127.0.0.1` 仅本机访问）|
 
 ### 环境变量（仅对 start.sh 有效）
 
 | 变量 | 默认值 | 示例 |
 |------|--------|------|
-| `PORT` | `8080` | `PORT=9090 ./start.sh` |
+| `PORT` | `8090` | `PORT=9090 ./start.sh` |
 | `BIND` | `0.0.0.0` | `BIND=127.0.0.1 ./start.sh` |
 
 ## 功能说明
@@ -118,7 +119,7 @@ cd mdserver
 - 页面滚动时高亮当前位置的标题
 
 **URL Hash**
-- 当前打开的文件路径记录在 URL hash 中（如 `#3fs/ch01/introduction.md`）
+- 当前打开的文件路径记录在 URL hash 中（如 `#subdir/file.md`）
 - 刷新页面或分享链接后自动恢复文件和滚动位置
 
 ## 安全说明

@@ -1,3 +1,5 @@
 mdserver
 mdserver.pid
 mdserver.log
+.claude/
+docs/

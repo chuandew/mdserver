@@ -1,10 +1,11 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
-	_ "embed"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -15,6 +16,9 @@ import (
 
 //go:embed index.html
 var indexHTML []byte
+
+//go:embed static
+var staticFiles embed.FS
 
 type FileNode struct {
 	Name     string      `json:"name"`
@@ -122,7 +126,7 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	dir := flag.String("dir", "..", "root directory to serve")
-	port := flag.Int("port", 8080, "HTTP port")
+	port := flag.Int("port", 8090, "HTTP port")
 	flag.String("bind", "0.0.0.0", "bind address")
 	flag.Parse()
 
@@ -132,9 +136,14 @@ func main() {
 	}
 	rootDir = abs
 
-	http.HandleFunc("/", indexHandler)
+	staticFS, err := fs.Sub(staticFiles, "static")
+	if err != nil {
+		log.Fatalf("static fs: %v", err)
+	}
+	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))))
 	http.HandleFunc("/api/tree", treeHandler)
 	http.HandleFunc("/api/file", fileHandler)
+	http.HandleFunc("/", indexHandler)
 
 	bind := flag.Lookup("bind").Value.String()
 	addr := fmt.Sprintf("%s:%d", bind, *port)

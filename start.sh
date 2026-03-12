@@ -2,8 +2,8 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-ROOT_DIR="$(dirname "$SCRIPT_DIR")/docs"
-PORT="${PORT:-8080}"
+ROOT_DIR="$HOME/KnowledgeLibrary/docs"
+PORT="${PORT:-8090}"
 BIND="${BIND:-0.0.0.0}"
 PID_FILE="$SCRIPT_DIR/mdserver.pid"
 LOG_FILE="$SCRIPT_DIR/mdserver.log"

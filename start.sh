@@ -2,7 +2,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-ROOT_DIR="$HOME/KnowledgeLibrary/docs"
+ROOT_DIR="$HOME/KnowledgeLibrary"
 PORT="${PORT:-8090}"
 BIND="${BIND:-0.0.0.0}"
 PID_FILE="$SCRIPT_DIR/mdserver.pid"

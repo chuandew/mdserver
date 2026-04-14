@@ -27,7 +27,19 @@ type FileNode struct {
 	Children []*FileNode `json:"children,omitempty"`
 }
 
-var rootDir string
+// stringSlice implements flag.Value for repeatable -dir flags.
+type stringSlice []string
+
+func (s *stringSlice) String() string { return strings.Join(*s, ", ") }
+func (s *stringSlice) Set(v string) error {
+	*s = append(*s, v)
+	return nil
+}
+
+// rootDirs maps display name → absolute path (ordered by insertion via rootDirOrder).
+var rootDirs map[string]string
+var rootDirOrder []string // preserves order for deterministic output
+var multiDir bool         // true when more than one -dir was given
 
 func buildTree(absDir, relBase string) (*FileNode, error) {
 	entries, err := os.ReadDir(absDir)
@@ -77,14 +89,35 @@ func buildTree(absDir, relBase string) (*FileNode, error) {
 }
 
 func treeHandler(w http.ResponseWriter, r *http.Request) {
-	tree, err := buildTree(rootDir, "")
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-cache")
-	json.NewEncoder(w).Encode(tree.Children)
+
+	if !multiDir {
+		// Single dir: compatible with original behavior — return children directly.
+		absPath := rootDirs[rootDirOrder[0]]
+		tree, err := buildTree(absPath, "")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		json.NewEncoder(w).Encode(tree.Children)
+		return
+	}
+
+	// Multiple dirs: each dir becomes a top-level folder node.
+	var roots []*FileNode
+	for _, name := range rootDirOrder {
+		absPath := rootDirs[name]
+		tree, err := buildTree(absPath, name)
+		if err != nil {
+			log.Printf("warning: skipping %s: %v", absPath, err)
+			continue
+		}
+		tree.Name = name
+		tree.Path = name
+		roots = append(roots, tree)
+	}
+	json.NewEncoder(w).Encode(roots)
 }
 
 func fileHandler(w http.ResponseWriter, r *http.Request) {
@@ -94,9 +127,29 @@ func fileHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Resolve which root dir this path belongs to.
+	var rootPath string
+	if multiDir {
+		// First path segment is the display name of the root dir.
+		seg := strings.SplitN(relPath, "/", 2)
+		rp, ok := rootDirs[seg[0]]
+		if !ok {
+			http.Error(w, "unknown root: "+seg[0], http.StatusNotFound)
+			return
+		}
+		rootPath = rp
+		if len(seg) > 1 {
+			relPath = seg[1]
+		} else {
+			relPath = ""
+		}
+	} else {
+		rootPath = rootDirs[rootDirOrder[0]]
+	}
+
 	// Security: prevent path traversal
-	absPath := filepath.Clean(filepath.Join(rootDir, relPath))
-	absRoot := filepath.Clean(rootDir)
+	absPath := filepath.Clean(filepath.Join(rootPath, relPath))
+	absRoot := filepath.Clean(rootPath)
 	if !strings.HasPrefix(absPath, absRoot+string(os.PathSeparator)) && absPath != absRoot {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
@@ -125,16 +178,33 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	dir := flag.String("dir", "..", "root directory to serve")
+	var dirs stringSlice
+	flag.Var(&dirs, "dir", "root directory to serve (can be specified multiple times)")
 	port := flag.Int("port", 8090, "HTTP port")
 	flag.String("bind", "0.0.0.0", "bind address")
 	flag.Parse()
 
-	abs, err := filepath.Abs(*dir)
-	if err != nil {
-		log.Fatalf("invalid dir: %v", err)
+	if len(dirs) == 0 {
+		dirs = []string{".."}
 	}
-	rootDir = abs
+	multiDir = len(dirs) > 1
+
+	// Build rootDirs map with unique display names.
+	rootDirs = make(map[string]string, len(dirs))
+	nameCount := make(map[string]int)
+	for _, d := range dirs {
+		abs, err := filepath.Abs(d)
+		if err != nil {
+			log.Fatalf("invalid dir %q: %v", d, err)
+		}
+		name := filepath.Base(abs)
+		nameCount[name]++
+		if nameCount[name] > 1 {
+			name = fmt.Sprintf("%s-%d", name, nameCount[name])
+		}
+		rootDirs[name] = abs
+		rootDirOrder = append(rootDirOrder, name)
+	}
 
 	staticFS, err := fs.Sub(staticFiles, "static")
 	if err != nil {
@@ -147,6 +217,9 @@ func main() {
 
 	bind := flag.Lookup("bind").Value.String()
 	addr := fmt.Sprintf("%s:%d", bind, *port)
-	log.Printf("Serving %s on http://%s", rootDir, addr)
+	for _, name := range rootDirOrder {
+		log.Printf("Serving %s as [%s]", rootDirs[name], name)
+	}
+	log.Printf("Listening on http://%s", addr)
 	log.Fatal(http.ListenAndServe(addr, nil))
 }

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -170,10 +171,66 @@ func fileHandler(w http.ResponseWriter, r *http.Request) {
 	w.Write(content)
 }
 
+// assetHandler tries to serve a static asset (images, pdf) from a root dir.
+// Returns true if the response has been written.
+func assetHandler(w http.ResponseWriter, r *http.Request) bool {
+	urlPath := strings.TrimPrefix(r.URL.Path, "/")
+	if urlPath == "" {
+		return false
+	}
+	decoded, err := url.PathUnescape(urlPath)
+	if err != nil {
+		decoded = urlPath
+	}
+
+	ext := strings.ToLower(filepath.Ext(decoded))
+	allowed := map[string]bool{
+		".png": true, ".jpg": true, ".jpeg": true, ".gif": true,
+		".svg": true, ".webp": true, ".bmp": true, ".ico": true,
+		".pdf": true,
+	}
+	if !allowed[ext] {
+		return false
+	}
+
+	var rootPath, relPath string
+	if multiDir {
+		seg := strings.SplitN(decoded, "/", 2)
+		rp, ok := rootDirs[seg[0]]
+		if !ok {
+			return false
+		}
+		rootPath = rp
+		if len(seg) > 1 {
+			relPath = seg[1]
+		}
+	} else {
+		rootPath = rootDirs[rootDirOrder[0]]
+		relPath = decoded
+	}
+
+	absPath := filepath.Clean(filepath.Join(rootPath, relPath))
+	absRoot := filepath.Clean(rootPath)
+	if !strings.HasPrefix(absPath, absRoot+string(os.PathSeparator)) && absPath != absRoot {
+		return false
+	}
+	info, err := os.Stat(absPath)
+	if err != nil || info.IsDir() {
+		return false
+	}
+
+	http.ServeFile(w, r, absPath)
+	return true
+}
+
 func indexHandler(w http.ResponseWriter, r *http.Request) {
+	if assetHandler(w, r) {
+		return
+	}
 	// Serve the SPA for all non-API paths so that direct .md URLs
 	// like /3fs/ch03/3.1/ibsocket.md work via JS routing.
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 	w.Write(indexHTML)
 }
 

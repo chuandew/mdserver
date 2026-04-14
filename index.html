@@ -505,7 +505,29 @@ async function openFile(path, rowEl) {
     // Reset slug counter for each file
     Object.keys(slugCount).forEach(k => delete slugCount[k]);
 
-    content.innerHTML = marked.parse(md);
+    // ── Fix CommonMark: wrap image URLs containing spaces in <> ─
+    const mdFixed = md.replace(/!\[([^\]]*)\]\(([^<][^)]*)\)/g, (m, alt, url) => {
+      url = url.trim();
+      if (url.includes(' ')) return `![${alt}](<${url}>)`;
+      return m;
+    });
+    content.innerHTML = marked.parse(mdFixed);
+
+    // ── Rewrite relative image srcs to absolute paths ────────
+    const baseDir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    content.querySelectorAll('img[src]').forEach(img => {
+      const src = img.getAttribute('src');
+      if (!src || /^(https?:|data:|\/)/i.test(src)) return;
+      // Resolve relative to md file's directory
+      const parts = (baseDir + '/' + src).split('/');
+      const stack = [];
+      for (const p of parts) {
+        if (p === '' || p === '.') continue;
+        if (p === '..') stack.pop();
+        else stack.push(p);
+      }
+      img.setAttribute('src', '/' + stack.map(encodeURIComponent).join('/'));
+    });
 
     // ── Post-process links ───────────────────────────────────
     // Do this on the DOM (not in renderer) so it works regardless of marked version.

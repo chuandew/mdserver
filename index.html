@@ -207,6 +207,23 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Sego
 #content .mermaid {
   background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px;
   padding: 16px; margin: 0 0 1em; text-align: center; overflow-x: auto;
+  cursor: zoom-in;
+}
+#content .mermaid svg { width: 100% !important; max-width: 100% !important; height: auto !important; }
+#content .mermaid:hover { border-color: #0969da; }
+
+/* Mermaid full-screen overlay */
+#mermaid-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+  z-index: 9999; display: none; padding: 40px;
+  cursor: zoom-out;
+}
+#mermaid-overlay.active { display: flex; align-items: center; justify-content: center; }
+#mermaid-overlay svg { max-width: 100%; max-height: 100%; background: #fff; border-radius: 6px; padding: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+#mermaid-overlay .close-hint {
+  position: fixed; top: 16px; right: 20px; color: #fff;
+  font: 13px/1 ui-monospace, Menlo, monospace; opacity: 0.7;
+  background: rgba(0,0,0,0.4); padding: 6px 10px; border-radius: 4px;
 }
 
 /* Loading */
@@ -333,7 +350,9 @@ renderer.code = function(code, lang) {
   code = code || '';
   lang = lang || '';
   if (lang === 'mermaid') {
-    return `<div class="mermaid">${code}</div>`;
+    // escape so that <br> etc. survive as text and reach mermaid's parser
+    const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<div class="mermaid">${escaped}</div>`;
   }
   if (typeof hljs === 'undefined') {
     const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -345,7 +364,7 @@ renderer.code = function(code, lang) {
 };
 
 marked.use({ renderer });
-mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'antiscript' });
 
 // ── State ─────────────────────────────────────────────────────
 let currentPath = null;   // e.g. "3fs/ch01/introduction.md"
@@ -561,8 +580,23 @@ async function openFile(path, rowEl) {
 
     // ── Render mermaid ───────────────────────────────────────
     const mermaidNodes = content.querySelectorAll('.mermaid');
-    if (mermaidNodes.length > 0) {
-      await mermaid.run({ nodes: mermaidNodes });
+    // backup original source first — mermaid replaces textContent with error SVG on failure
+    mermaidNodes.forEach(n => { n.dataset.src = n.textContent; });
+    for (let i = 0; i < mermaidNodes.length; i++) {
+      const node = mermaidNodes[i];
+      const src = node.dataset.src || '';
+      try {
+        await mermaid.run({ nodes: [node] });
+      } catch (e) {
+        console.warn(`mermaid #${i+1} failed:`, e, '\nsource:\n', src);
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'background:#fff8c5;padding:10px;border-left:3px solid #d4a72c;margin:10px 0;font-size:12px;overflow:auto';
+        const stack = (e && e.stack || '').replace(/</g,'&lt;');
+        wrap.innerHTML = `<div style="font-weight:bold;color:#9a6700;margin-bottom:6px">[mermaid #${i+1} 渲染失败] ${(e.message||'').replace(/</g,'&lt;')}</div>` +
+          (stack ? `<details style="margin-bottom:6px"><summary style="cursor:pointer;color:#9a6700">stack trace</summary><pre style="background:#fff;padding:8px;border:1px solid #eaeaea;white-space:pre-wrap;font-size:11px;color:#666">${stack}</pre></details>` : '') +
+          `<pre style="background:#fff;padding:8px;border:1px solid #eaeaea;white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;margin:0">${src.replace(/</g,'&lt;')}</pre>`;
+        node.replaceWith(wrap);
+      }
     }
 
     // ── Build TOC ────────────────────────────────────────────
@@ -575,8 +609,11 @@ async function openFile(path, rowEl) {
     startScrollSpy();
 
   } catch (err) {
+    console.error('loadFile failed:', err);
     content.innerHTML = `<div style="color:#cf222e;padding:20px;font-family:monospace">
-      加载失败：${err.message}</div>`;
+      <div>加载失败：${err.message}</div>
+      <pre style="margin-top:12px;font-size:11px;white-space:pre-wrap;color:#666">${(err.stack||'').replace(/</g,'&lt;')}</pre>
+    </div>`;
   }
 }
 
@@ -648,6 +685,29 @@ function openInitialPath(path) {
   // Even if the row doesn't exist in the tree, still try to load
   openFile(path, row || null);
 }
+
+// ── Mermaid click-to-zoom ─────────────────────────────────────
+(function setupMermaidZoom() {
+  const overlay = document.createElement('div');
+  overlay.id = 'mermaid-overlay';
+  overlay.innerHTML = '<div class="close-hint">点击任意处或按 Esc 关闭</div>';
+  document.body.appendChild(overlay);
+
+  function close() { overlay.classList.remove('active'); overlay.querySelectorAll('svg').forEach(s => s.remove()); }
+  overlay.addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+  document.getElementById('content').addEventListener('click', e => {
+    const m = e.target.closest('.mermaid');
+    if (!m) return;
+    const svg = m.querySelector('svg');
+    if (!svg) return;
+    const clone = svg.cloneNode(true);
+    clone.removeAttribute('width'); clone.removeAttribute('height');
+    overlay.appendChild(clone);
+    overlay.classList.add('active');
+  });
+})();
 
 // ── Boot ──────────────────────────────────────────────────────
 loadTree().then(() => openInitialPath(getInitialPath()));

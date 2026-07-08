@@ -212,6 +212,52 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Sego
 #content .mermaid svg { width: 100% !important; max-width: 100% !important; height: auto !important; }
 #content .mermaid:hover { border-color: #0969da; }
 
+/* ── Code block toolbar / collapse / fullscreen ── */
+.code-wrap { position: relative; margin: 0 0 1em; }
+.code-wrap pre { margin: 0; }
+.code-toolbar {
+  position: absolute; top: 6px; right: 6px; display: flex; gap: 6px;
+  opacity: 0; transition: opacity .15s; z-index: 5;
+}
+.code-wrap:hover .code-toolbar { opacity: 1; }
+.code-btn {
+  font: 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px;
+  background: #fff; color: var(--text-muted); cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0,0,0,.05);
+}
+.code-btn:hover { color: var(--accent); border-color: var(--accent); }
+.code-wrap.collapsed pre { max-height: 480px; overflow-y: hidden; }
+.code-wrap.collapsed pre + .code-fade {
+  position: absolute; left: 1px; right: 1px; bottom: 29px; height: 56px;
+  background: linear-gradient(rgba(246,248,250,0), #f6f8fa); pointer-events: none;
+}
+.code-wrap:not(.collapsed) .code-fade { display: none; }
+.code-expand-bar {
+  display: block; width: 100%; text-align: center; font-size: 12px; padding: 5px;
+  border: 1px solid var(--border); border-top: none; border-radius: 0 0 6px 6px;
+  background: #eef1f4; color: var(--text-muted); cursor: pointer;
+}
+.code-expand-bar:hover { color: var(--accent); background: #e7edf3; }
+.code-wrap.has-bar pre { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+/* Code full-screen overlay */
+#code-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+  z-index: 9999; display: none; padding: 24px 32px; flex-direction: column; gap: 8px;
+}
+#code-overlay.active { display: flex; }
+#code-overlay .code-overlay-head {
+  display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0;
+}
+#code-overlay .code-overlay-head .hint {
+  color: #fff; opacity: .7; font: 13px/26px ui-monospace, Menlo, monospace; margin-right: auto;
+}
+#code-overlay .code-overlay-body {
+  flex: 1; overflow: auto; background: #f6f8fa; border-radius: 6px; padding: 16px;
+}
+#code-overlay .code-overlay-body pre { max-height: none !important; border: none; margin: 0; }
+
 /* Mermaid full-screen overlay */
 #mermaid-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,0.85);
@@ -599,6 +645,9 @@ async function openFile(path, rowEl) {
       }
     }
 
+    // ── Code block enhance (copy / collapse / fullscreen) ───
+    enhanceCodeBlocks(content);
+
     // ── Build TOC ────────────────────────────────────────────
     buildTOC();
 
@@ -684,6 +733,95 @@ function openInitialPath(path) {
   const row = revealRow(path);
   // Even if the row doesn't exist in the tree, still try to load
   openFile(path, row || null);
+}
+
+// ── Code blocks: copy / collapse / fullscreen ─────────────────
+function copyText(text, btn) {
+  const orig = btn.textContent;
+  const done = ok => { btn.textContent = ok ? '已复制 ✓' : '复制失败'; setTimeout(() => btn.textContent = orig, 1200); };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
+  } else {
+    // http (非安全上下文) 兜底：execCommand
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    done(ok);
+  }
+}
+
+const codeOverlay = (function () {
+  const overlay = document.createElement('div');
+  overlay.id = 'code-overlay';
+  overlay.innerHTML = `
+    <div class="code-overlay-head">
+      <span class="hint">Esc 或「关闭」退出全屏</span>
+      <button class="code-btn" data-act="copy">复制</button>
+      <button class="code-btn" data-act="close">关闭</button>
+    </div>
+    <div class="code-overlay-body"></div>`;
+  document.body.appendChild(overlay);
+  const body = overlay.querySelector('.code-overlay-body');
+  let raw = '';
+  function close() { overlay.classList.remove('active'); body.innerHTML = ''; }
+  overlay.querySelector('[data-act="close"]').addEventListener('click', close);
+  overlay.querySelector('[data-act="copy"]').addEventListener('click', e => copyText(raw, e.target));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  return {
+    open(text, pre) {
+      raw = text;
+      body.innerHTML = '';
+      const clone = pre.cloneNode(true);
+      body.appendChild(clone);
+      overlay.classList.add('active');
+    }
+  };
+})();
+
+function enhanceCodeBlocks(content) {
+  content.querySelectorAll('pre').forEach(pre => {
+    if (pre.closest('.code-wrap') || pre.closest('.mermaid')) return;
+    const raw = (pre.querySelector('code') || pre).textContent;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
+    const bar = document.createElement('div');
+    bar.className = 'code-toolbar';
+    const btnCopy = document.createElement('button');
+    btnCopy.className = 'code-btn'; btnCopy.textContent = '复制';
+    btnCopy.addEventListener('click', () => copyText(raw, btnCopy));
+    const btnFull = document.createElement('button');
+    btnFull.className = 'code-btn'; btnFull.textContent = '全屏';
+    btnFull.addEventListener('click', () => codeOverlay.open(raw, pre));
+    bar.append(btnCopy, btnFull);
+    wrap.appendChild(bar);
+
+    // 长日志默认折叠
+    if (pre.scrollHeight > 560) {
+      wrap.classList.add('collapsed', 'has-bar');
+      const fade = document.createElement('div');
+      fade.className = 'code-fade';
+      wrap.appendChild(fade);
+      const lines = raw.replace(/\n$/, '').split('\n').length;
+      const eb = document.createElement('button');
+      eb.className = 'code-expand-bar';
+      eb.textContent = `展开全部（${lines} 行）▼`;
+      eb.addEventListener('click', () => {
+        const collapsed = wrap.classList.toggle('collapsed');
+        eb.textContent = collapsed ? `展开全部（${lines} 行）▼` : '收起 ▲';
+        if (collapsed) wrap.scrollIntoView({ block: 'nearest' });
+      });
+      wrap.appendChild(eb);
+    }
+  });
 }
 
 // ── Mermaid click-to-zoom ─────────────────────────────────────

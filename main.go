@@ -236,7 +236,7 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	var dirs stringSlice
-	flag.Var(&dirs, "dir", "root directory to serve (can be specified multiple times)")
+	flag.Var(&dirs, "dir", "root directory to serve, optionally as name=path (can be specified multiple times)")
 	port := flag.Int("port", 8090, "HTTP port")
 	flag.String("bind", "0.0.0.0", "bind address")
 	flag.Parse()
@@ -250,11 +250,19 @@ func main() {
 	rootDirs = make(map[string]string, len(dirs))
 	nameCount := make(map[string]int)
 	for _, d := range dirs {
+		var alias string
+		if idx := strings.IndexByte(d, '='); idx > 0 {
+			alias = strings.TrimSpace(d[:idx])
+			d = d[idx+1:]
+		}
 		abs, err := filepath.Abs(d)
 		if err != nil {
 			log.Fatalf("invalid dir %q: %v", d, err)
 		}
-		name := filepath.Base(abs)
+		name := alias
+		if name == "" {
+			name = filepath.Base(abs)
+		}
 		nameCount[name]++
 		if nameCount[name] > 1 {
 			name = fmt.Sprintf("%s-%d", name, nameCount[name])

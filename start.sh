@@ -9,6 +9,7 @@ ROOT_DIR="$HOME/KnowledgeLibrary"
 # runtime/ 无 .md 故不进树。
 ROOT_DIR2="$HOME/claude-workspace"
 ROOT_DIR3="dingo-stor-docs=$HOME/dingo-stor/docs"
+ROOT_DIR4="$HOME/workspace/filesystem-arena"
 PORT="${PORT:-8090}"
 BIND="${BIND:-0.0.0.0}"
 PID_FILE="$SCRIPT_DIR/mdserver.pid"
@@ -37,10 +38,11 @@ echo "Starting mdserver..."
 echo "  Root : $ROOT_DIR"
 echo "  Root : $ROOT_DIR2"
 echo "  Root : $ROOT_DIR3"
+echo "  Root : $ROOT_DIR4"
 echo "  URL  : http://$BIND:$PORT"
 echo "  Log  : $LOG_FILE"
 
-nohup "$BIN" --dir "$ROOT_DIR" --dir "$ROOT_DIR2" --dir "$ROOT_DIR3" --port "$PORT" --bind "$BIND" \
+nohup "$BIN" --dir "$ROOT_DIR" --dir "$ROOT_DIR2" --dir "$ROOT_DIR3" --dir "$ROOT_DIR4" --port "$PORT" --bind "$BIND" \
   > "$LOG_FILE" 2>&1 &
 
 echo $! > "$PID_FILE"

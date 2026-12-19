@@ -87,9 +87,57 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Sego
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-#tree { flex: 1; overflow-y: auto; padding: 4px 0 16px; }
-#tree::-webkit-scrollbar { width: 4px; }
-#tree::-webkit-scrollbar-thumb { background: #d0d7de; border-radius: 2px; }
+#sidebar [hidden] { display: none; }
+#sidebar-scroll { flex: 1; overflow-y: auto; padding: 4px 0 16px; }
+#sidebar-scroll::-webkit-scrollbar { width: 4px; }
+#sidebar-scroll::-webkit-scrollbar-thumb { background: #d0d7de; border-radius: 2px; }
+#sidebar button, .book-pager button {
+  border: 0; color: inherit; font: inherit; cursor: pointer; background: transparent;
+}
+#sidebar button:hover, .book-pager button:hover { background: var(--tree-hover); color: var(--accent); }
+.sidebar-bar, .search-box { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.sidebar-bar { justify-content: space-between; min-height: 38px; padding: 6px 10px; }
+#sidebar .sidebar-bar button, #sidebar .search-box button {
+  padding: 4px; color: var(--accent); border-radius: 4px; flex-shrink: 0;
+}
+#switch-book, .search-box input {
+  font: inherit; min-width: 0; flex: 1; background: white; color: var(--text);
+  padding: 6px; border: 1px solid var(--border); border-radius: 5px;
+}
+#book-title {
+  margin: 10px 12px 2px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#book-dir { margin: 0 12px; font-size: 11px; color: var(--text-muted); overflow-wrap: anywhere; }
+.search-box { padding: 8px; border-bottom: 1px solid var(--border); }
+.search-box input { padding-right: 22px; width: 0; }
+#sidebar .search-box .clear { margin-left: -29px; width: 24px; color: var(--text-muted); font-size: 15px; }
+.shelf { margin: 0 6px 6px; padding-bottom: 5px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.shelf summary { cursor: pointer; font-weight: 600; padding: 6px; color: var(--text-muted); }
+.shelf button { display: block; width: 100%; padding: 4px 6px; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 4px; }
+.shelf-list { max-height: 25vh; overflow-y: auto; }
+.book-badge { font-size: 10px; color: var(--accent); background: #e5eef9; padding: 1px 5px; border-radius: 8px; }
+.chapter { display: flex; align-items: baseline; margin: 1px 4px; border-radius: 5px; font-size: 13px; }
+.chapter.top { font-weight: 600; margin-top: 4px; font-size: 14px; }
+.chapter:hover { background: var(--tree-hover); }
+.chapter.active { background: var(--tree-active); color: var(--tree-active-text); }
+.chapter a, .chapter span { flex: 1; padding: 5px 6px 5px 0; color: inherit; text-decoration: none;
+  white-space: normal; word-break: break-word; line-height: 1.45; }
+.chapter.top a, .chapter.top span { padding-block: 7px; }
+.chapter button { width: 20px; flex: none; color: var(--text-muted); }
+.chapter-children { margin-left: 14px; border-left: 1px solid var(--border); }
+.sidebar-note { padding: 12px; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+#results { padding: 0 6px; font-size: 12px; }
+#results button { display: block; width: 100%; padding: 9px 6px; text-align: left; border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere; line-height: 1.5; }
+#results small { display: block; color: var(--text-muted); margin: 3px 0; }
+#results mark { background: #ffeda8; color: inherit; }
+#results button.active { background: var(--tree-active); }
+.book-pager { display: flex; gap: 12px; margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--border); }
+.book-pager button { max-width: 50%; padding: 10px; text-align: left; color: var(--accent);
+  border: 1px solid var(--border); border-radius: 6px; overflow-wrap: anywhere; font-size: 14px; }
+.book-pager .next { margin-left: auto; text-align: right; }
 
 .tree-item { user-select: none; }
 .tree-row {
@@ -204,6 +252,7 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Sego
 #content tr:nth-child(even) { background: #f6f8fa; }
 #content hr { border: none; border-top: 1px solid var(--border); margin: 1.5em 0; }
 #content img { max-width: 100%; border-radius: 4px; }
+#content .mermaid-error { background: #fff8c5; padding: 10px; color: #9a6700; font-size: 12px; }
 #content .mermaid {
   background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px;
   padding: 16px; margin: 0 0 1em; text-align: center; overflow-x: auto;
@@ -293,8 +342,31 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Sego
   </div>
   <div id="body">
     <div id="sidebar">
-      <div class="panel-header">文件</div>
-      <div id="tree"></div>
+      <div id="tree-tools">
+        <div class="panel-header sidebar-bar">文件<button id="to-book" hidden>📚 书目</button></div>
+        <div class="search-box">
+          <input id="tree-search" placeholder="筛选文件，按 Enter 全文搜..." aria-label="筛选文件">
+          <button class="clear" aria-label="清空搜索" hidden>×</button>
+          <button id="full-search">全文</button>
+        </div>
+      </div>
+      <div id="book-tools" hidden>
+        <div class="panel-header sidebar-bar">
+          <button id="to-tree">← 文件树</button>
+          <select id="switch-book" aria-label="切换书目" hidden></select>
+        </div>
+        <h2 id="book-title"></h2>
+        <div id="book-dir"></div>
+        <div class="search-box">
+          <input id="book-search" placeholder="搜索本书章节与正文..." aria-label="搜索本书章节与正文">
+          <button class="clear" aria-label="清空搜索" hidden>×</button>
+        </div>
+      </div>
+      <div id="sidebar-scroll">
+        <div id="tree"></div>
+        <div id="book-outline" hidden></div>
+        <div id="results" aria-live="polite" hidden></div>
+      </div>
     </div>
     <div id="sidebar-resizer"></div>
     <div id="main">
@@ -374,7 +446,7 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Sego
 
 // ── Marked renderer ───────────────────────────────────────────
 const renderer = new marked.Renderer();
-const slugCount = {};
+const slugCount = Object.create(null);
 
 // heading: generate stable id for anchor links
 // marked@9 calls renderer.heading(text, depth, raw) — old-style separate args
@@ -412,171 +484,508 @@ renderer.code = function(code, lang) {
 marked.use({ renderer });
 mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'antiscript' });
 
-// ── State ─────────────────────────────────────────────────────
-let currentPath = null;   // e.g. "3fs/ch01/introduction.md"
-let activeRow   = null;   // currently highlighted tree row
-let scrollSpy   = null;   // cleanup fn for scroll listener
-
-// ── Relative path resolver ────────────────────────────────────
-// Resolves a relative markdown href against the current file's directory.
-// e.g. current="3fs/ch07/7.3/state.md", href="../../ch03/3.1/ibsocket.md"
-//   → "3fs/ch03/3.1/ibsocket.md"
-function resolvePath(href) {
-  const [hrefPath, fragment] = href.split('#');
-  if (!hrefPath) return { path: currentPath, fragment };  // pure anchor
-
-  if (hrefPath.startsWith('/')) {
-    return { path: hrefPath.replace(/^\//, ''), fragment };
+// Parse into an inert template so Markdown cannot install handlers in the viewer.
+function renderMarkdown(content, markdown) {
+  const template = document.createElement('template');
+  template.innerHTML = marked.parse(markdown);
+  for (const node of template.content.querySelectorAll('*')) {
+    if (!(node instanceof HTMLElement) || /^(SCRIPT|STYLE|LINK|META|BASE|IFRAME|OBJECT|EMBED|FORM|TEMPLATE|FRAME|NOSCRIPT)$/.test(node.tagName)) {
+      node.remove();
+      continue;
+    }
+    for (const attr of Array.from(node.attributes)) {
+      if (/^(on|srcdoc|formaction|name$|is$)/i.test(attr.name)) node.removeAttribute(attr.name);
+    }
+    if (node.hasAttribute('href')) {
+      // Relative URLs in a detached template have no document base.
+      try {
+        const url = new URL(node.getAttribute('href'), location.href);
+        if (!['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) node.removeAttribute('href');
+      } catch {
+        node.removeAttribute('href');
+      }
+    }
   }
-
-  const base = currentPath ? currentPath.split('/').slice(0, -1) : [];
-  const parts = [...base, ...hrefPath.split('/')];
-  const out = [];
-  for (const p of parts) {
-    if (p === '..') out.pop();
-    else if (p && p !== '.') out.push(p);
-  }
-  return { path: out.join('/'), fragment };
+  content.replaceChildren(template.content);
 }
 
-// ── File Tree ─────────────────────────────────────────────────
+
+// ── Navigation state ──────────────────────────────────────────
+const byId = id => document.getElementById(id);
+let currentPath = null;
+let scrollSpy = null;
+let sidebarMode = 'tree';
+let activeBook = null;
+let pinnedTreeBookDir = null;
+let navigation = 0;
+const books = [];
+const rootNames = new Set();
+
+function element(tag, className, text) {
+  const el = document.createElement(tag);
+  el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function decode(value) {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
+function findBookForPath(path) {
+  if (path == null) return null;
+  let deepest = null;
+  for (const book of books) {
+    const dir = book.dirPath;
+    if ((!dir || path === dir || path.startsWith(dir + '/')) &&
+        (!deepest || dir.length > deepest.dirPath.length)) deepest = book;
+  }
+  return deepest;
+}
+
+function resolvePath(href, sidebarBook = null) {
+  const [raw, hash = ''] = href.split('#', 2);
+  const file = decode(raw.split('?')[0]);
+  const fragment = decode(hash);
+  if (!file) return { path: sidebarBook ? sidebarBook.entryPath : currentPath, fragment };
+
+  let base = sidebarBook?.dirPath ?? (currentPath || '').split('/').slice(0, -1).join('/');
+  if (!sidebarBook && file.startsWith('/')) {
+    base = rootNames.has(file.split('/')[1]) ? '' : findBookForPath(currentPath)?.dirPath || '';
+  }
+  const parts = base ? base.split('/') : [];
+  for (const part of file.split('/')) {
+    if (part === '..') parts.pop();
+    else if (part && part !== '.') parts.push(part);
+  }
+  return { path: parts.join('/'), fragment };
+}
+
+async function readMarkdown(path) {
+  const response = await fetch('/api/file?path=' + encodeURIComponent(path));
+  if (!response.ok) throw new Error('HTTP ' + response.status + ' · ' + path);
+  return response.text();
+}
+
+// ── File tree and bookshelf ───────────────────────────────────
 async function loadTree() {
   const res = await fetch('/api/tree');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
   const nodes = await res.json();
-  const el = document.getElementById('tree');
-  el.innerHTML = '';
-  nodes.forEach(n => el.appendChild(buildNode(n, 0)));
+  const sidebar = res.headers.get('X-Root-Sidebar');
+  if (sidebar) {
+    const title = decode((res.headers.get('X-Root-Title') || '').replace(/\+/g, ' '));
+    books.push({ dirPath: '', name: '', title, sidebarPath: sidebar, entryPath: res.headers.get('X-Root-Entry') });
+  }
+  const tree = byId('tree');
+  const multiDir = res.headers.has('X-Multi-Dir');
+  for (const node of nodes) {
+    if (multiDir && node.isDir) rootNames.add(node.name);
+    tree.append(buildNode(node, 0));
+  }
+  if (!books.length) return;
+  books.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+  const shelf = element('details', 'shelf');
+  shelf.open = true;
+  const list = element('div', 'shelf-list');
+  shelf.append(element('summary', '', '📚 书架 (' + books.length + ')'), list);
+  const picker = byId('switch-book');
+  picker.hidden = books.length < 2;
+  for (const book of books) {
+    const button = element('button', '', '📚 ' + book.title);
+    button.title = book.dirPath;
+    button.onclick = () => enterBook(book, true);
+    list.append(button);
+    picker.add(new Option(book.title, book.dirPath));
+  }
+  picker.onchange = () => enterBook(books[picker.selectedIndex], true);
+  tree.prepend(shelf);
+}
+
+function expandFolder(row, open) {
+  row.nextElementSibling.classList.toggle('open', open);
+  row.querySelector('.tree-toggle').classList.toggle('open', open);
+  if (!row.querySelector('.book-badge')) row.querySelector('.tree-icon').textContent = open ? '📂' : '📁';
 }
 
 function buildNode(node, depth) {
-  const item = document.createElement('div');
-  item.className = 'tree-item';
-
-  const row = document.createElement('div');
-  row.className = 'tree-row';
-
-  for (let i = 0; i < depth; i++) {
-    const sp = document.createElement('span');
-    sp.className = 'tree-indent';
-    row.appendChild(sp);
+  const item = element('div', 'tree-item');
+  const row = element('div', 'tree-row');
+  row.style.paddingLeft = depth * 16 + 'px';
+  row.dataset.path = node.path;
+  const toggle = element('span', 'tree-toggle', node.isDir ? '▶' : '');
+  const icon = element('span', 'tree-icon', node.hasSidebar ? '📚' : node.isDir ? '📁' : '📄');
+  const name = element('span', 'tree-name', node.name);
+  name.title = node.name;
+  row.append(toggle, icon, name);
+  item.append(row);
+  if (!node.isDir) {
+    row.onclick = () => openFile(node.path);
+    return item;
   }
 
-  if (node.isDir) {
-    const toggle = document.createElement('span');
-    toggle.className = 'tree-toggle';
-    toggle.textContent = '▶';
-    row.appendChild(toggle);
-
-    const icon = document.createElement('span');
-    icon.className = 'tree-icon';
-    icon.textContent = '📁';
-    row.appendChild(icon);
-
-    const name = document.createElement('span');
-    name.className = 'tree-name';
-    name.textContent = node.name;
-    name.title = node.name;
-    row.appendChild(name);
-
-    const children = document.createElement('div');
-    children.className = 'tree-children';
-    if (node.children) node.children.forEach(c => children.appendChild(buildNode(c, depth + 1)));
-
-    let open = false;
-    row.addEventListener('click', () => {
-      open = !open;
-      toggle.classList.toggle('open', open);
-      icon.textContent = open ? '📂' : '📁';
-      children.classList.toggle('open', open);
-    });
-
-    item.appendChild(row);
-    item.appendChild(children);
+  const children = element('div', 'tree-children');
+  item.append(children);
+  const expand = () => expandFolder(row, !children.classList.contains('open'));
+  if (node.hasSidebar) {
+    const book = { dirPath: node.path, name: node.name, title: node.title, sidebarPath: node.sidebar, entryPath: node.entry };
+    books.push(book);
+    row.append(element('span', 'book-badge', '书目'));
+    row.onclick = e => e.target === toggle ? expand() : enterBook(book, true);
   } else {
-    // spacer where toggle would be
-    const sp = document.createElement('span');
-    sp.className = 'tree-toggle';
-    row.appendChild(sp);
-
-    const icon = document.createElement('span');
-    icon.className = 'tree-icon';
-    icon.textContent = '📄';
-    row.appendChild(icon);
-
-    const name = document.createElement('span');
-    name.className = 'tree-name';
-    name.textContent = node.name;
-    name.title = node.name;
-    row.appendChild(name);
-
-    row.dataset.path = node.path;
-    row.addEventListener('click', () => openFile(node.path, row));
-    item.appendChild(row);
+    row.onclick = expand;
   }
+  for (const child of node.children || []) children.append(buildNode(child, depth + 1));
   return item;
 }
 
-// Expand all ancestor folders and return the row element for a given path
 function revealRow(path) {
-  const row = document.querySelector(`.tree-row[data-path="${CSS.escape(path)}"]`);
-  if (!row) return null;
-  let el = row.parentElement;
-  while (el && el.id !== 'tree') {
-    if (el.classList.contains('tree-children')) {
-      el.classList.add('open');
-      const pr = el.previousElementSibling;
-      if (pr) {
-        const t = pr.querySelector('.tree-toggle');
-        const ic = pr.querySelector('.tree-icon');
-        if (t) t.classList.add('open');
-        if (ic) ic.textContent = '📂';
-      }
-    }
-    el = el.parentElement;
+  const tree = byId('tree');
+  tree.querySelector('.active')?.classList.remove('active');
+  const row = tree.querySelector('.tree-row[data-path="' + CSS.escape(path) + '"]');
+  if (!row) return;
+  for (let group = row.closest('.tree-children'); group; group = group.parentElement.closest('.tree-children')) {
+    expandFolder(group.previousElementSibling, true);
   }
+  row.classList.add('active');
   row.scrollIntoView({ block: 'nearest' });
-  return row;
 }
 
-// ── File Loading ──────────────────────────────────────────────
-async function openFile(path, rowEl) {
-  // Update sidebar highlight
-  if (activeRow) activeRow.classList.remove('active');
-  activeRow = rowEl || null;
-  if (activeRow) activeRow.classList.add('active');
+// ── Book outline ──────────────────────────────────────────────
+function parseSidebar(md, book) {
+  const items = [], pages = [], seen = new Set();
+  const stack = [{ indent: -1, children: items }];
+  for (const line of md.replace(/\t/g, '    ').split(/\r?\n/)) {
+    const bullet = line.match(/^( *)[*+-]\s+(.+)$/);
+    if (!bullet) continue;
+    const indent = bullet[1].length;
+    const text = bullet[2].trim().replace(/^\*\*(.*)\*\*$/, '$1');
+    const link = text.match(/^\[(.+?)\]\((.+)\)$/);
+    const item = { indent, label: link ? link[1] : text, children: [] };
+    if (link) {
+      const href = link[2].trim();
+      if (/^https?:\/\//i.test(href)) item.external = href;
+      else if (!/^(?:[a-z][\w+.-]*:|\/\/)/i.test(href)) {
+        const target = resolvePath(href, book);
+        if (/\.md$/i.test(target.path)) {
+          Object.assign(item, target);
+          if (!seen.has(item.path)) {
+            seen.add(item.path);
+            pages.push(item);
+          }
+        }
+      }
+    }
+    while (stack.at(-1).indent >= indent) stack.pop();
+    stack.at(-1).children.push(item);
+    stack.push(item);
+  }
+  return { items, pages };
+}
 
+function chapterNode(item, top) {
+  const wrap = element('div', 'chapter-item');
+  const row = element('div', top ? 'chapter top' : 'chapter');
+  const label = element(item.path || item.external ? 'a' : 'span', '', item.label);
+  if (item.external) {
+    label.href = item.external;
+    label.target = '_blank';
+    label.rel = 'noopener noreferrer';
+  } else if (item.path) {
+    row.dataset.path = item.path;
+    label.href = '/#' + encodeURIComponent(item.path);
+    label.onclick = e => {
+      e.preventDefault();
+      openFile(item.path, item.fragment);
+    };
+  }
+  wrap.append(row);
+  if (item.children.length) {
+    const children = element('div', 'chapter-children');
+    const toggle = element('button', '', '▾');
+    toggle.setAttribute('aria-label', '展开或折叠 ' + item.label);
+    toggle.onclick = () => {
+      children.hidden = !children.hidden;
+      toggle.textContent = children.hidden ? '▸' : '▾';
+    };
+    row.append(toggle);
+    for (const child of item.children) children.append(chapterNode(child, false));
+    wrap.append(children);
+  } else {
+    row.style.paddingLeft = '20px';
+  }
+  row.append(label);
+  return wrap;
+}
+
+function highlightChapter() {
+  const outline = byId('book-outline');
+  outline.querySelector('.active')?.classList.remove('active');
+  const row = outline.querySelector('.chapter[data-path="' + CSS.escape(currentPath) + '"]');
+  if (!row) return;
+  row.classList.add('active');
+  if (!results.hidden) return;
+  for (let group = row.closest('.chapter-children'); group; group = group.parentElement.closest('.chapter-children')) {
+    if (group.hidden) group.previousElementSibling.querySelector('button').click();
+  }
+  row.scrollIntoView({ block: 'nearest' });
+}
+
+function updatePager() {
+  const content = byId('content');
+  content.querySelector(':scope > .book-pager')?.remove();
+  const pages = activeBook?.outline?.pages;
+  if (!pages || pages.length < 2) return;
+  const i = pages.findIndex(page => page.path === currentPath);
+  if (i < 0) return;
+  const nav = element('nav', 'book-pager');
+  for (const [page, next] of [[pages[i - 1], false], [pages[i + 1], true]]) {
+    if (!page) continue;
+    const button = element('button', next ? 'next' : 'prev',
+      next ? '下一节：' + page.label + ' →' : '← 上一节：' + page.label);
+    button.onclick = () => openFile(page.path, page.fragment);
+    nav.append(button);
+  }
+  content.append(nav);
+}
+
+// ── Sidebar search ────────────────────────────────────────────
+let searchTimer, searchController;
+const results = byId('results');
+
+function cancelSearch() {
+  clearTimeout(searchTimer);
+  searchController?.abort();
+  results.replaceChildren();
+  results.hidden = true;
+}
+
+function filterItems(query) {
+  const tree = sidebarMode === 'tree';
+  const container = byId(tree ? 'tree' : 'book-outline');
+  container.hidden = false;
+  const shelf = container.querySelector('.shelf');
+  if (shelf) shelf.hidden = !!query;
+  const needle = query.toLowerCase();
+  // Visit children first so every matching row keeps its ancestors visible.
+  const items = container.querySelectorAll(tree ? '.tree-item' : '.chapter-item');
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    const [row, group] = item.children;
+    const value = tree ? row.dataset.path : row.lastElementChild.textContent;
+    const childMatch = query && group && Array.from(group.children).some(child => !child.hidden);
+    item.hidden = !!query && !childMatch && !value.toLowerCase().includes(needle);
+    if (!group) continue;
+    if (tree) {
+      if (group.dataset.expanded === undefined) {
+        if (!query) continue;
+        group.dataset.expanded = group.classList.contains('open');
+      }
+      expandFolder(row, query ? !!childMatch : group.dataset.expanded === 'true');
+      if (!query) delete group.dataset.expanded;
+    } else if (childMatch && group.hidden) {
+      row.querySelector('button').click();
+    }
+  }
+}
+
+function resetSearch() {
+  cancelSearch();
+  const input = byId(sidebarMode + '-search');
+  if (input.value) {
+    input.value = '';
+    input.nextElementSibling.hidden = true;
+    filterItems('');
+  }
+}
+
+function highlight(parent, text, query) {
+  const lower = text.toLowerCase(), needle = query.toLowerCase();
+  let start = 0, pos;
+  while ((pos = lower.indexOf(needle, start)) !== -1) {
+    parent.append(text.slice(start, pos), element('mark', '', text.slice(pos, pos + query.length)));
+    start = pos + query.length;
+  }
+  parent.append(text.slice(start));
+}
+
+async function fullSearch(query) {
+  if (!query) return;
+  cancelSearch();
+  searchController = new AbortController();
+  const { signal } = searchController;
+  const params = new URLSearchParams({ q: query });
+  if (activeBook) params.set('scope', activeBook.dirPath);
+  else byId('tree').hidden = true;
+  results.hidden = false;
+  const note = element('div', 'sidebar-note', '搜索中…');
+  results.append(note);
+  try {
+    const response = await fetch('/api/search?' + params, { signal });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const hits = await response.json();
+    if (signal.aborted) return;
+    note.textContent = hits.length ? '全文匹配 (' + hits.length + ')' : '未找到全文匹配';
+    for (const hit of hits) {
+      const card = element('button', hit.path === currentPath ? 'active' : '');
+      card.dataset.path = hit.path;
+      const title = element('strong', '');
+      const path = element('small', '');
+      highlight(title, hit.title, query);
+      highlight(path, hit.path, query);
+      card.append(title, path);
+      for (const match of hit.matches) {
+        const line = element('div', '', match.line + ' · ');
+        highlight(line, match.snippet, query);
+        card.append(line);
+      }
+      card.onclick = () => openFile(hit.path);
+      results.append(card);
+    }
+  } catch (err) {
+    if (!signal.aborted) note.textContent = '搜索失败 · ' + err.message;
+  }
+}
+
+for (const input of [byId('tree-search'), byId('book-search')]) {
+  const clear = input.nextElementSibling;
+  input.oninput = () => {
+    cancelSearch();
+    const query = input.value.trim();
+    clear.hidden = !input.value;
+    filterItems(query);
+    byId('sidebar-scroll').scrollTop = 0;
+    if (query && sidebarMode === 'book') searchTimer = setTimeout(() => fullSearch(query), 200);
+  };
+  input.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') fullSearch(input.value.trim());
+    if (e.key === 'Escape') clear.click();
+  };
+  clear.onclick = () => {
+    resetSearch();
+    input.focus();
+    if (sidebarMode === 'book') highlightChapter();
+    else if (currentPath) revealRow(currentPath);
+  };
+}
+byId('full-search').onclick = () => fullSearch(byId('tree-search').value.trim());
+
+// ── Mode transitions ──────────────────────────────────────────
+function setSidebar(book) {
+  const nextMode = book ? 'book' : 'tree';
+  const switched = nextMode !== sidebarMode || book !== activeBook;
+  if (switched) resetSearch();
+  sidebarMode = nextMode;
+  activeBook = book;
+  byId('tree-tools').hidden = !!book;
+  byId('tree').hidden = !!book || !results.hidden;
+  byId('book-tools').hidden = byId('book-outline').hidden = !book;
+  byId('to-book').hidden = !findBookForPath(currentPath);
+  if (!results.hidden) {
+    for (const b of results.querySelectorAll('button')) {
+      b.classList.toggle('active', b.dataset.path === currentPath);
+    }
+  }
+  if (!book) {
+    if (currentPath && results.hidden) revealRow(currentPath);
+    return;
+  }
+  pinnedTreeBookDir = null;
+  byId('book-title').textContent = '📚 ' + book.title;
+  byId('book-dir').textContent = book.name !== book.title ? book.name : '';
+  byId('switch-book').value = book.dirPath;
+}
+
+function enterBook(book, openEntry) {
+  pinnedTreeBookDir = null;
+  return openFile(openEntry ? book.dirPath : currentPath);
+}
+
+byId('to-book').onclick = () => enterBook(findBookForPath(currentPath), false);
+byId('to-tree').onclick = () => {
+  pinnedTreeBookDir = currentPath ? activeBook.dirPath : null;
+  if (currentPath) return openFile(currentPath);
+  navigation++;
+  setSidebar(null);
+  byId('content').style.display = 'none';
+  byId('welcome').style.display = '';
+  byId('breadcrumb').textContent = '← 请从左侧选择文件';
+  history.replaceState(null, '', '/');
+};
+
+// ── File loading ──────────────────────────────────────────────
+async function openFile(path, fragment = '') {
+  const request = ++navigation;
+  const target = findBookForPath(path);
+  if (pinnedTreeBookDir !== null && (!target || target.dirPath !== pinnedTreeBookDir)) {
+    pinnedTreeBookDir = null;
+  }
+  const book = target && target.dirPath !== pinnedTreeBookDir ? target : null;
+  const entering = book && book !== activeBook;
+  if (book && path === book.dirPath) path = book.entryPath || null;
+  const content = byId('content');
+  const samePage = path && path === content.dataset.path;
   currentPath = path;
-
-  // Update URL: use hash-based routing so the page base stays at /
+  setSidebar(book);
+  if (!samePage) {
+    delete content.dataset.path;
+    scrollSpy?.();
+    byId('toc').replaceChildren();
+    byId('welcome').style.display = 'none';
+    content.style.display = 'block';
+    content.innerHTML = '<div id="loading"><div class="spinner"></div> 加载中...</div>';
+  }
+  const breadcrumb = byId('breadcrumb');
+  const parts = (path || book?.title || '').split('/');
+  const fileName = element('span', '', parts.pop());
+  breadcrumb.replaceChildren(parts.length ? parts.join(' / ') + ' / ' : '', fileName);
+  const outline = byId('book-outline');
+  if (book && (entering || !book.outline)) {
+    outline.replaceChildren(element('div', 'sidebar-note', '加载书目…'));
+    byId('sidebar-scroll').scrollTop = 0;
+    try {
+      if (!book.outline) {
+        const md = await readMarkdown(book.sidebarPath);
+        if (request !== navigation) return;
+        book.outline = parseSidebar(md, book);
+      }
+      outline.replaceChildren(...book.outline.items.map(item => chapterNode(item, true)));
+      const filter = byId('book-search').value.trim();
+      if (filter) filterItems(filter);
+    } catch (err) {
+      if (request !== navigation) return;
+      outline.replaceChildren(element('div', 'sidebar-note', '书目加载失败 · ' + err.message));
+    }
+  }
+  if (!path) {
+    const first = book?.outline?.pages[0];
+    if (first) return openFile(first.path, first.fragment);
+    content.textContent = '书目中没有可打开的 Markdown 章节。';
+    return;
+  }
+  if (book) highlightChapter();
   history.replaceState(null, '', '/#' + encodeURIComponent(path));
-
-  // Update breadcrumb
-  const parts = path.split('/');
-  document.getElementById('breadcrumb').innerHTML =
-    parts.map((p, i) => i < parts.length - 1 ? `<span style="color:#8b949e">${p}</span>` : `<span style="color:#cdd9e5">${p}</span>`).join('<span style="color:#8b949e"> / </span>');
-
-  // Show loading state
-  const welcome = document.getElementById('welcome');
-  const content = document.getElementById('content');
-  welcome.style.display = 'none';
-  content.style.display = 'block';
-  content.innerHTML = '<div id="loading"><div class="spinner"></div> 加载中...</div>';
+  if (samePage) {
+    updatePager();
+    scrollToFragment(fragment);
+    return;
+  }
 
   try {
-    const res = await fetch('/api/file?path=' + encodeURIComponent(path));
-    if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + path);
-    const md = await res.text();
+    const md = await readMarkdown(path);
+    if (request !== navigation) return;
 
     // Reset slug counter for each file
     Object.keys(slugCount).forEach(k => delete slugCount[k]);
 
     // ── Fix CommonMark: wrap image URLs containing spaces in <> ─
-    const mdFixed = md.replace(/!\[([^\]]*)\]\(([^<][^)]*)\)/g, (m, alt, url) => {
+    let mdFixed = md.replace(/!\[([^\]]*)\]\(([^<][^)]*)\)/g, (m, alt, url) => {
       url = url.trim();
       if (url.includes(' ')) return `![${alt}](<${url}>)`;
       return m;
     });
-    content.innerHTML = marked.parse(mdFixed);
+    renderMarkdown(content, mdFixed);
 
     // ── Rewrite relative image srcs to absolute paths ────────
     const baseDir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
@@ -599,48 +1008,35 @@ async function openFile(path, rowEl) {
     content.querySelectorAll('a[href]').forEach(a => {
       const href = a.getAttribute('href');
       if (!href) return;
-
-      if (/\.md(#[^#]*)?$/.test(href)) {
-        // Internal .md link: intercept and load in-app
-        // Store original href before we overwrite it
-        const origHref = href;
-        a.setAttribute('href', 'javascript:void(0)');
-        a.addEventListener('click', e => {
+      if (href.startsWith('#')) {
+        a.onclick = e => {
           e.preventDefault();
-          const { path: target, fragment } = resolvePath(origHref);
-          if (!target) return;
-          const row = revealRow(target);
-          openFile(target, row).then(() => {
-            if (fragment) {
-              const el = document.getElementById(fragment);
-              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-          });
-        });
-      } else if (!href.startsWith('#') && !href.startsWith('javascript')) {
-        // External link: open in new tab
-        a.setAttribute('target', '_blank');
-        a.setAttribute('rel', 'noopener');
+          scrollToFragment(decode(href.slice(1)));
+        };
+      } else if (!/^(?:[a-z][\w+.-]*:|\/\/)/i.test(href) && /\.md(?:[?#]|$)/i.test(href)) {
+        const target = resolvePath(href);
+        a.href = '/#' + encodeURIComponent(target.path);
+        a.onclick = e => {
+          e.preventDefault();
+          openFile(target.path, target.fragment);
+        };
+      } else {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
       }
     });
+    updatePager();
 
     // ── Render mermaid ───────────────────────────────────────
-    const mermaidNodes = content.querySelectorAll('.mermaid');
-    // backup original source first — mermaid replaces textContent with error SVG on failure
-    mermaidNodes.forEach(n => { n.dataset.src = n.textContent; });
-    for (let i = 0; i < mermaidNodes.length; i++) {
-      const node = mermaidNodes[i];
-      const src = node.dataset.src || '';
+    for (const node of content.querySelectorAll('.mermaid')) {
+      const src = node.textContent;
       try {
         await mermaid.run({ nodes: [node] });
+        if (request !== navigation) return;
       } catch (e) {
-        console.warn(`mermaid #${i+1} failed:`, e, '\nsource:\n', src);
-        const wrap = document.createElement('div');
-        wrap.style.cssText = 'background:#fff8c5;padding:10px;border-left:3px solid #d4a72c;margin:10px 0;font-size:12px;overflow:auto';
-        const stack = (e && e.stack || '').replace(/</g,'&lt;');
-        wrap.innerHTML = `<div style="font-weight:bold;color:#9a6700;margin-bottom:6px">[mermaid #${i+1} 渲染失败] ${(e.message||'').replace(/</g,'&lt;')}</div>` +
-          (stack ? `<details style="margin-bottom:6px"><summary style="cursor:pointer;color:#9a6700">stack trace</summary><pre style="background:#fff;padding:8px;border:1px solid #eaeaea;white-space:pre-wrap;font-size:11px;color:#666">${stack}</pre></details>` : '') +
-          `<pre style="background:#fff;padding:8px;border:1px solid #eaeaea;white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;margin:0">${src.replace(/</g,'&lt;')}</pre>`;
+        if (request !== navigation) return;
+        const wrap = element('div', 'mermaid-error');
+        wrap.append(element('strong', '', 'Mermaid 渲染失败 · ' + e.message), element('pre', '', src));
         node.replaceWith(wrap);
       }
     }
@@ -656,13 +1052,11 @@ async function openFile(path, rowEl) {
 
     // ── Scroll spy ───────────────────────────────────────────
     startScrollSpy();
-
+    content.dataset.path = path;
+    scrollToFragment(fragment);
   } catch (err) {
-    console.error('loadFile failed:', err);
-    content.innerHTML = `<div style="color:#cf222e;padding:20px;font-family:monospace">
-      <div>加载失败：${err.message}</div>
-      <pre style="margin-top:12px;font-size:11px;white-space:pre-wrap;color:#666">${(err.stack||'').replace(/</g,'&lt;')}</pre>
-    </div>`;
+    if (request !== navigation) return;
+    content.textContent = '加载失败 · ' + err.message;
   }
 }
 
@@ -680,9 +1074,10 @@ function buildTOC() {
     a.className = `toc-item toc-h${h.tagName[1]}`;
     a.textContent = h.textContent;
     a.title = h.textContent;
-    a.href = 'javascript:void(0)';
+    a.href = '#' + encodeURIComponent(h.id);
     a.dataset.id = h.id;
-    a.addEventListener('click', () => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
       h.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     toc.appendChild(a);
@@ -707,7 +1102,7 @@ function startScrollSpy() {
     document.querySelectorAll('#toc .toc-item').forEach(a => {
       a.classList.toggle('active', a.dataset.id === active.id);
     });
-    const activeItem = document.querySelector(`#toc .toc-item[data-id="${active.id}"]`);
+    const activeItem = document.querySelector('#toc .toc-item.active');
     if (activeItem) activeItem.scrollIntoView({ block: 'nearest' });
   };
 
@@ -716,23 +1111,23 @@ function startScrollSpy() {
 }
 
 // ── Routing: read initial file from hash or pathname ──────────
+function scrollToFragment(fragment) {
+  if (!fragment) return;
+  const el = byId('content').querySelector('#' + CSS.escape(fragment));
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function getInitialPath() {
-  // Priority 1: hash  (e.g. /#3fs%2Fch01%2Fintroduction.md)
-  if (location.hash) {
-    const h = decodeURIComponent(location.hash.slice(1));
-    if (h) return h;
-  }
-  // Priority 2: pathname  (e.g. /3fs/ch03/3.1/ibsocket.md)
-  const p = location.pathname.replace(/^\//, '');
-  if (p && p.endsWith('.md')) return p;
-  return null;
+  const path = decode(location.pathname).replace(/^\/|\/$/g, '');
+  const hash = decode(location.hash.slice(1));
+  if (/\.md$/i.test(path)) return path;
+  return (hash || path).replace(/^\/|\/$/g, '');
 }
 
 function openInitialPath(path) {
-  if (!path) return;
-  const row = revealRow(path);
-  // Even if the row doesn't exist in the tree, still try to load
-  openFile(path, row || null);
+  const book = findBookForPath(path);
+  if (book && path === book.dirPath) return enterBook(book, true);
+  if (path) return openFile(path, /\.md$/i.test(location.pathname) ? decode(location.hash.slice(1)) : '');
 }
 
 // ── Code blocks: copy / collapse / fullscreen ─────────────────
@@ -786,10 +1181,10 @@ const codeOverlay = (function () {
 function enhanceCodeBlocks(content) {
   content.querySelectorAll('pre').forEach(pre => {
     if (pre.closest('.code-wrap') || pre.closest('.mermaid')) return;
-    const raw = (pre.querySelector('code') || pre).textContent;
+    const code = pre.querySelector('code');
+    const raw = (code || pre).textContent;
 
-    const wrap = document.createElement('div');
-    wrap.className = 'code-wrap';
+    const wrap = element('div', 'code-wrap');
     pre.parentNode.insertBefore(wrap, pre);
     wrap.appendChild(pre);
 
@@ -824,31 +1219,45 @@ function enhanceCodeBlocks(content) {
   });
 }
 
-// ── Mermaid click-to-zoom ─────────────────────────────────────
-(function setupMermaidZoom() {
+// ── Mermaid & Image click-to-zoom ─────────────────────────────
+(function setupMediaZoom() {
   const overlay = document.createElement('div');
   overlay.id = 'mermaid-overlay';
   overlay.innerHTML = '<div class="close-hint">点击任意处或按 Esc 关闭</div>';
   document.body.appendChild(overlay);
 
-  function close() { overlay.classList.remove('active'); overlay.querySelectorAll('svg').forEach(s => s.remove()); }
+  function close() { overlay.classList.remove('active'); overlay.querySelectorAll('svg, img').forEach(el => el.remove()); }
   overlay.addEventListener('click', close);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 
   document.getElementById('content').addEventListener('click', e => {
     const m = e.target.closest('.mermaid');
-    if (!m) return;
-    const svg = m.querySelector('svg');
-    if (!svg) return;
-    const clone = svg.cloneNode(true);
-    clone.removeAttribute('width'); clone.removeAttribute('height');
-    overlay.appendChild(clone);
-    overlay.classList.add('active');
+    if (m) {
+      const svg = m.querySelector('svg');
+      if (!svg) return;
+      close();
+      const clone = svg.cloneNode(true);
+      clone.removeAttribute('width'); clone.removeAttribute('height');
+      overlay.appendChild(clone);
+      overlay.classList.add('active');
+      return;
+    }
+    const img = e.target.closest('img');
+    if (img && !img.closest('a')) {
+      close();
+      const big = document.createElement('img');
+      big.src = img.currentSrc || img.src;
+      big.alt = img.alt || '';
+      overlay.appendChild(big);
+      overlay.classList.add('active');
+    }
   });
 })();
 
 // ── Boot ──────────────────────────────────────────────────────
-loadTree().then(() => openInitialPath(getInitialPath()));
+loadTree().then(() => openInitialPath(getInitialPath())).catch(err => {
+  byId('tree').textContent = '加载失败 · ' + err.message;
+});
 </script>
 </body>
 </html>

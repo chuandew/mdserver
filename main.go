@@ -278,6 +278,7 @@ func assetHandler(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 
+	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, absPath)
 	return true
 }

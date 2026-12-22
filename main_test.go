@@ -133,6 +133,9 @@ func TestScopedHandlers(t *testing.T) {
 			if rec.Body.String() != "image" {
 				t.Fatal("asset missing")
 			}
+			if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+				t.Fatalf("asset Cache-Control = %q, want %q", got, "no-cache")
+			}
 			if assetHandler(httptest.NewRecorder(), httptest.NewRequest("GET", "/"+prefix+"../image.png", nil)) {
 				t.Fatal("asset escaped root")
 			}

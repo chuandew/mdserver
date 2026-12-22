@@ -42,9 +42,21 @@ echo "  Root : $ROOT_DIR4"
 echo "  URL  : http://$BIND:$PORT"
 echo "  Log  : $LOG_FILE"
 
-nohup "$BIN" --dir "$ROOT_DIR" --dir "$ROOT_DIR2" --dir "$ROOT_DIR3" --dir "$ROOT_DIR4" --port "$PORT" --bind "$BIND" \
-  > "$LOG_FILE" 2>&1 &
-
-echo $! > "$PID_FILE"
+if command -v setsid >/dev/null 2>&1; then
+  setsid "$BIN" --dir "$ROOT_DIR" --dir "$ROOT_DIR2" --dir "$ROOT_DIR3" --dir "$ROOT_DIR4" --port "$PORT" --bind "$BIND" \
+    </dev/null > "$LOG_FILE" 2>&1 &
+  echo $! > "$PID_FILE"
+elif command -v python3 >/dev/null 2>&1; then
+  python3 -c 'import subprocess, sys
+with open(sys.argv[1], "wb") as log:
+    p = subprocess.Popen(sys.argv[2:], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+print(p.pid)' \
+    "$LOG_FILE" "$BIN" --dir "$ROOT_DIR" --dir "$ROOT_DIR2" --dir "$ROOT_DIR3" --dir "$ROOT_DIR4" --port "$PORT" --bind "$BIND" \
+    > "$PID_FILE"
+else
+  nohup "$BIN" --dir "$ROOT_DIR" --dir "$ROOT_DIR2" --dir "$ROOT_DIR3" --dir "$ROOT_DIR4" --port "$PORT" --bind "$BIND" \
+    </dev/null > "$LOG_FILE" 2>&1 &
+  echo $! > "$PID_FILE"
+fi
 echo "  PID  : $(cat $PID_FILE)"
 echo "Done. Use './stop.sh' to stop."
